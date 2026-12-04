@@ -39,6 +39,8 @@ apiVersion: iam.aws.m.upbound.io/v1beta1
 kind: UserPolicyAttachment
 metadata:
   name: {{ .Values.env.s3BucketName }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   forProvider:
     userRef:
