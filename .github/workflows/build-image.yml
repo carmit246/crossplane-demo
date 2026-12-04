@@ -58,6 +58,8 @@ jobs:
         with:
           context: app
           push: true
+          provenance: false
+          sbom: false
           tags: |
             ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
             ${{ env.IMAGE_NAME }}:${{ env.EXTRA_TAG }}
