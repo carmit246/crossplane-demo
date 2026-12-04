@@ -1,0 +1,50 @@
+apiVersion: iam.aws.m.upbound.io/v1beta1
+kind: User
+metadata:
+  name: {{ .Values.env.s3BucketName }}
+spec:
+  forProvider:
+    forceDestroy: true
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
+---
+apiVersion: iam.aws.m.upbound.io/v1beta1
+kind: Policy
+metadata:
+  name: {{ .Values.env.s3BucketName }}
+spec:
+  forProvider:
+    policy: |
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": ["s3:ListBucket"],
+            "Resource": "arn:aws:s3:::{{ .Values.env.s3BucketName }}"
+          },
+          {
+            "Effect": "Allow",
+            "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+            "Resource": "arn:aws:s3:::{{ .Values.env.s3BucketName }}/*"
+          }
+        ]
+      }
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
+---
+apiVersion: iam.aws.m.upbound.io/v1beta1
+kind: UserPolicyAttachment
+metadata:
+  name: {{ .Values.env.s3BucketName }}
+spec:
+  forProvider:
+    userRef:
+      name: {{ .Values.env.s3BucketName }}
+    policyArnRef:
+      name: {{ .Values.env.s3BucketName }}
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default

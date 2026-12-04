@@ -1,0 +1,16 @@
+apiVersion: s3.aws.m.upbound.io/v1beta1
+kind: BucketPublicAccessBlock
+metadata:
+  name: {{ .Values.env.s3BucketName }}
+spec:
+  forProvider:
+    region: {{ .Values.env.awsRegion | quote }}
+    bucketRef:
+      name: {{ .Values.env.s3BucketName }}
+    blockPublicAcls: true
+    blockPublicPolicy: true
+    ignorePublicAcls: true
+    restrictPublicBuckets: true
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
