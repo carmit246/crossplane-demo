@@ -1,0 +1,7 @@
+apiVersion: demo.carmit.org/v1alpha1
+kind: DemoEnvironment
+metadata:
+  name: demo-env-carmit-123
+  namespace: default
+spec:
+  region: us-east-2

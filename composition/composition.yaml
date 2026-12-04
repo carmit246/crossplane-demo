@@ -1,0 +1,149 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: demoenvironment-aws
+spec:
+  compositeTypeRef:
+    apiVersion: demo.carmit.org/v1alpha1
+    kind: DemoEnvironment
+
+  mode: Pipeline
+  pipeline:
+    - step: patch-and-transform
+      functionRef:
+        name: function-patch-and-transform
+      input:
+        apiVersion: pt.fn.crossplane.io/v1beta1
+        kind: Resources
+        resources:
+          - name: bucket
+            base:
+              apiVersion: s3.aws.m.upbound.io/v1beta1
+              kind: Bucket
+              spec:
+                forProvider: {}
+                providerConfigRef:
+                  kind: ClusterProviderConfig
+                  name: default
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: metadata.annotations[crossplane.io/external-name]
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.region
+                toFieldPath: spec.forProvider.region
+              - type: ToCompositeFieldPath
+                fromFieldPath: status.atProvider.arn
+                toFieldPath: status.bucketArn
+
+          - name: public-access-block
+            base:
+              apiVersion: s3.aws.m.upbound.io/v1beta1
+              kind: BucketPublicAccessBlock
+              spec:
+                forProvider:
+                  bucketSelector:
+                    matchControllerRef: true
+                  blockPublicAcls: true
+                  blockPublicPolicy: true
+                  ignorePublicAcls: true
+                  restrictPublicBuckets: true
+                providerConfigRef:
+                  kind: ClusterProviderConfig
+                  name: default
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.region
+                toFieldPath: spec.forProvider.region
+
+          - name: user
+            base:
+              apiVersion: iam.aws.m.upbound.io/v1beta1
+              kind: User
+              spec:
+                forProvider:
+                  forceDestroy: true
+                providerConfigRef:
+                  kind: ClusterProviderConfig
+                  name: default
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: metadata.annotations[crossplane.io/external-name]
+              - type: ToCompositeFieldPath
+                fromFieldPath: status.atProvider.arn
+                toFieldPath: status.userArn
+
+          - name: policy
+            base:
+              apiVersion: iam.aws.m.upbound.io/v1beta1
+              kind: Policy
+              spec:
+                forProvider: {}
+                providerConfigRef:
+                  kind: ClusterProviderConfig
+                  name: default
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: metadata.annotations[crossplane.io/external-name]
+              - type: CombineFromComposite
+                combine:
+                  variables:
+                    - fromFieldPath: metadata.name
+                    - fromFieldPath: metadata.name
+                  strategy: string
+                  string:
+                    fmt: |
+                      {
+                        "Version": "2012-10-17",
+                        "Statement": [
+                          {
+                            "Effect": "Allow",
+                            "Action": ["s3:ListBucket"],
+                            "Resource": "arn:aws:s3:::%s"
+                          },
+                          {
+                            "Effect": "Allow",
+                            "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+                            "Resource": "arn:aws:s3:::%s/*"
+                          }
+                        ]
+                      }
+                toFieldPath: spec.forProvider.policy
+
+          - name: attachment
+            base:
+              apiVersion: iam.aws.m.upbound.io/v1beta1
+              kind: UserPolicyAttachment
+              spec:
+                forProvider:
+                  userSelector:
+                    matchControllerRef: true
+                  policyArnSelector:
+                    matchControllerRef: true
+                providerConfigRef:
+                  kind: ClusterProviderConfig
+                  name: default
+
+    - step: automatically-detect-ready-composed-resources
+      functionRef:
+        name: function-auto-ready
+
+    - step: sequence-creation
+      functionRef:
+        name: function-sequencer
+      input:
+        apiVersion: sequencer.fn.crossplane.io/v1beta1
+        kind: Input
+        resetCompositeReadiness: true
+        rules:
+          - sequence:
+              - bucket
+              - public-access-block
+          - sequence:
+              - policy
+              - attachment
+          - sequence:
+              - user
+              - attachment
