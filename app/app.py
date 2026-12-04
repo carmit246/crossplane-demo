@@ -24,7 +24,7 @@ def index():
       </body>
     </html>
     """
-
+    
 @app.route("/healthz")
 def health():
     return {"status": "ok"}, 200
